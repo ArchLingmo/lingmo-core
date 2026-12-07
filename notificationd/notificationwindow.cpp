@@ -28,11 +28,37 @@
 #include <KWindowEffects>
 #include <NETWM>
 
+#ifdef HAVE_LAYERSHELLQT
+#include <LayerShellQt/Window>
+#endif
+
 NotificationWindow::NotificationWindow(QQuickView *parent)
     : QQuickView(parent)
 {
     installEventFilter(this);
 
+#ifdef HAVE_LAYERSHELLQT
+    if (KWindowSystem::isPlatformWayland()) {
+        // Wayland: a Qt::Popup is an xdg_popup, which needs a parent surface that
+        // just got input; this process has none (the bell is in the status bar),
+        // so it never showed. A layer surface on the right edge instead, below
+        // the bar (which keeps its exclusive zone); closed by Escape or when it
+        // loses focus.
+        m_layerShell = true;
+        setFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        auto *layer = LayerShellQt::Window::get(this);
+        layer->setScope(QStringLiteral("lingmo-notification-center"));
+        layer->setLayer(LayerShellQt::Window::LayerOverlay);
+        layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);
+        layer->setActivateOnShow(true);
+        layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop
+                                                        | LayerShellQt::Window::AnchorBottom
+                                                        | LayerShellQt::Window::AnchorRight));
+        layer->setMargins(QMargins(0, 6, 6, 6));
+        layer->setExclusiveZone(0);
+        connect(this, &QWindow::activeChanged, this, &NotificationWindow::activeChanged);
+    } else
+#endif
     setFlags(Qt::Popup);
     setResizeMode(QQuickView::SizeRootObjectToView);
     setColor(Qt::transparent);
@@ -48,9 +74,41 @@ NotificationWindow::NotificationWindow(QQuickView *parent)
 
 void NotificationWindow::open()
 {
+    if (m_layerShell) {
+        // The bell toggles it: the bar takes no focus, so a click there doesn't
+        // close it by itself. A click that did take focus away already hid it;
+        // that click also means close, not reopen
+        if (isVisible()) {
+            m_wasActive = false;
+            QQuickView::setVisible(false);
+            return;
+        }
+        if (m_hiddenByFocus.isValid() && m_hiddenByFocus.elapsed() < 400) {
+            m_hiddenByFocus.invalidate();
+            return;
+        }
+        m_wasActive = false;
+        setVisible(true);
+        requestActivate();
+        return;
+    }
+
     setVisible(true);
     setMouseGrabEnabled(true);
     setKeyboardGrabEnabled(true);
+}
+
+void NotificationWindow::activeChanged()
+{
+    if (isActive()) {
+        m_wasActive = true;
+        return;
+    }
+    if (m_wasActive && isVisible()) {
+        m_wasActive = false;
+        m_hiddenByFocus.start();
+        QQuickView::setVisible(false);
+    }
 }
 
 bool NotificationWindow::eventFilter(QObject *object, QEvent *event)
@@ -67,9 +125,10 @@ bool NotificationWindow::eventFilter(QObject *object, QEvent *event)
             QQuickView::setVisible(false);
         }
     } else if (event->type() == QEvent::Show) {
-        KX11Extras::setState(winId(), NET::SkipTaskbar | NET::SkipPager | NET::SkipSwitcher);
+        if (KWindowSystem::isPlatformX11())
+            KX11Extras::setState(winId(), NET::SkipTaskbar | NET::SkipPager | NET::SkipSwitcher);
         HistoryModel::self()->updateTime();
-    } else if (event->type() == QEvent::Hide) {
+    } else if (event->type() == QEvent::Hide && !m_layerShell) {
         setMouseGrabEnabled(false);
         setKeyboardGrabEnabled(false);
     }

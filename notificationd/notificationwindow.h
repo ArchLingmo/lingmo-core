@@ -20,6 +20,7 @@
 #ifndef NOTIFICATIONWINDOW_H
 #define NOTIFICATIONWINDOW_H
 
+#include <QElapsedTimer>
 #include <QQuickView>
 
 class NotificationWindow : public QQuickView
@@ -32,6 +33,13 @@ public:
     void open();
 
     bool eventFilter(QObject *object, QEvent *event) override;
+
+private:
+    void activeChanged();
+
+    bool m_layerShell = false;
+    bool m_wasActive = false;
+    QElapsedTimer m_hiddenByFocus; // the press on the bell that reopens it hid it
 };
 
 #endif // NOTIFICATIONWINDOW_H

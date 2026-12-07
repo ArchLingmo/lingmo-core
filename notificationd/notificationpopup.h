@@ -33,6 +33,15 @@ public:
 
     // Popups never take focus, except to type an inline reply
     Q_INVOKABLE void takeFocus();
+
+    // Where main.qml stacks this popup (top left corner, global coordinates)
+    Q_INVOKABLE void place(int x, int y);
+
+private:
+    void updateLayerPlacement();
+
+    bool m_layerShell = false;
+    QPoint m_target;
 };
 
 #endif // NOTIFICATIONPOPUP_H

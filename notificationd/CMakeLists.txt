@@ -22,6 +22,7 @@ qt_add_dbus_adaptor(DBUS_SOURCES com.lingmo.Notification.xml application.h Appli
 set_source_files_properties(${DBUS_SOURCES} PROPERTIES SKIP_AUTOGEN ON)
 
 find_package(KF6WindowSystem)
+find_package(LayerShellQt QUIET)
 
 add_executable(lingmo-notificationd ${SRCS} ${DBUS_SOURCES})
 
@@ -39,6 +40,15 @@ target_link_libraries(lingmo-notificationd
     Qt6::Widgets
     KF6::WindowSystem
 )
+
+# Wayland: the notification center is a layer-shell surface (an xdg_popup needs
+# a parent window this separate process doesn't have)
+if(LayerShellQt_FOUND)
+    target_compile_definitions(lingmo-notificationd PRIVATE HAVE_LAYERSHELLQT)
+    target_link_libraries(lingmo-notificationd LayerShellQt::Interface)
+else()
+    message(WARNING "LayerShellQt not found: the notification center won't open on Wayland")
+endif()
 
 # Lingmo Intents: notify.show on com.lingmo.Notification /Intents
 find_package(LingmoIntents 1.0 QUIET)

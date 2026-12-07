@@ -75,8 +75,8 @@ Item {
             const rightMostX = screenRect.x + screenRect.width - root.popupEdgeDistance - popupEffectiveWidth
 
             // right
-            popup.x = rightMostX
-            popup.y = y
+            const popupY = y
+            popup.place(rightMostX, popupY)
             y += popup.height + (popup.height > 0 ? popupSpacing : 0)
 
             // Horizontal
@@ -85,7 +85,7 @@ Item {
             // don't let notifications take more than popupMaximumScreenFill of the screen
             var visible = true
             if (i > 0) { // however always show at least one popup
-                visible = (popup.y + popup.height < screenRect.y + (screenRect.height * popupMaximumScreenFill))
+                visible = (popupY + popup.height < screenRect.y + (screenRect.height * popupMaximumScreenFill))
             }
 
             popup.visible = visible
