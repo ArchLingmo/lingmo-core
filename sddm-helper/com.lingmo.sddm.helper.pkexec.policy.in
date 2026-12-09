@@ -12,4 +12,16 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@CMAKE_INSTALL_FULL_BINDIR@/lingmo-sddm-helper</annotate>
   </action>
+  <!-- pkexec picks this one over the action above when argv[1] is --autologin -->
+  <action id="com.lingmo.sddm.helper.autologin">
+    <message>Authentication is required to change automatic login</message>
+    <icon_name>system-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@CMAKE_INSTALL_FULL_BINDIR@/lingmo-sddm-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--autologin</annotate>
+  </action>
 </policyconfig>
